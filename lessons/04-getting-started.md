@@ -39,11 +39,34 @@ PCは次に読む位置です。最初は位置0を指します。位置0の `A9
 
 ```java
 public class FirstCpu {
-    int a;
-    int pc;
-    int status;
+    private int a;
+    private int pc;
+    private int status;
 
-    void run(byte[] program) {
+    public int getA() {
+        return a;
+    }
+
+    public void setA(int value) {
+        requireByteValue(value);
+        a = value;
+    }
+
+    public int getPc() {
+        return pc;
+    }
+
+    public int getStatus() {
+        return status;
+    }
+
+    private static void requireByteValue(int value) {
+        if (value < 0 || value > 0xFF) {
+            throw new IllegalArgumentException("Register value must be between 0 and 255");
+        }
+    }
+
+    public void run(byte[] program) {
         pc = 0;
         while (true) {
             int opcode = Byte.toUnsignedInt(program[pc]);
@@ -73,6 +96,12 @@ public class FirstCpu {
     }
 }
 ```
+
+### CPUの状態はアクセッサで扱う
+
+`private` にしたフィールドを操作できるのはクラスの内部です。確認用のコードでは、`getA()`、`getPc()`、`getStatus()` で実行後の値を読みます。フィールドを直接公開せず、操作をメソッドで提供することを**カプセル化**と呼びます。
+
+`setA(int value)` は、演習でAの開始値を設定するために使います。Aは8ビットなので、0〜255の範囲だけを受け付けます。setterは初期値を置くだけで、LDAのようにフラグを更新するのは命令の処理です。PCとPは確認時に読むだけなので、getterを用意します。
 
 ### オペコードを読む行と、値を読む行
 
@@ -112,7 +141,7 @@ Javaの `byte` は符号付きです。たとえばA9のビット列をそのま
 
 ```java
 public class CheckCpu {
-    static FirstCpu run(int... bytes) {
+    private static FirstCpu run(int... bytes) {
         byte[] program = new byte[bytes.length];
         for (int i = 0; i < bytes.length; i++) {
             program[i] = (byte) bytes[i];
@@ -123,7 +152,7 @@ public class CheckCpu {
         return cpu;
     }
 
-    static void check(boolean condition, String label) {
+    private static void check(boolean condition, String label) {
         if (!condition) {
             throw new AssertionError(label);
         }
@@ -131,17 +160,17 @@ public class CheckCpu {
 
     public static void main(String[] args) {
         FirstCpu positive = run(0xA9, 0x05, 0x00);
-        check(positive.a == 5 && positive.status == 0
-                && positive.pc == 3, "LDA 05");
+        check(positive.getA() == 5 && positive.getStatus() == 0
+                && positive.getPc() == 3, "LDA 05");
 
         FirstCpu zero = run(0xA9, 0x00, 0x00);
-        check(zero.a == 0 && zero.status == 0x02
-                && zero.pc == 3, "LDA 00");
+        check(zero.getA() == 0 && zero.getStatus() == 0x02
+                && zero.getPc() == 3, "LDA 00");
 
-        check(run(0xA9, 0xC0, 0x00).status == 0x80, "LDA C0");
-        check(run(0xA9, 0xC0, 0xA9, 0x00, 0x00).status == 0x02,
+        check(run(0xA9, 0xC0, 0x00).getStatus() == 0x80, "LDA C0");
+        check(run(0xA9, 0xC0, 0xA9, 0x00, 0x00).getStatus() == 0x02,
                 "Clear N");
-        check(run(0xA9, 0x00, 0xA9, 0x05, 0x00).status == 0,
+        check(run(0xA9, 0x00, 0xA9, 0x05, 0x00).getStatus() == 0,
                 "Clear Z");
 
         System.out.println("OK");
@@ -187,7 +216,20 @@ java CheckCpu
 
 ## 3. TAXを加える
 
-`FirstCpu` の `int a;` の下に `int x;` を足します。`switch` のBRKの手前に、次の分岐を加えます。
+`FirstCpu` の `private int a;` の下に `private int x;` を足します。次に、`setA` の下にX用のアクセッサを加えます。
+
+```java
+    public int getX() {
+        return x;
+    }
+
+    public void setX(int value) {
+        requireByteValue(value);
+        x = value;
+    }
+```
+
+`switch` のBRKの手前に、次の分岐を加えます。
 
 ```java
 case 0xAA -> {
@@ -208,10 +250,10 @@ case 0xAA -> {
 
 ```java
         FirstCpu copy = new FirstCpu();
-        copy.a = 10;
+        copy.setA(10);
         copy.run(new byte[] {(byte) 0xAA, 0x00});
-        check(copy.a == 10 && copy.x == 10 && copy.pc == 2, "TAX");
-        check(run(0xAA, 0x00).status == 0x02, "TAX zero");
+        check(copy.getA() == 10 && copy.getX() == 10 && copy.getPc() == 2, "TAX");
+        check(run(0xAA, 0x00).getStatus() == 0x02, "TAX zero");
 ```
 
 ## 4. フラグ処理を共通化する
@@ -219,17 +261,17 @@ case 0xAA -> {
 LDAとTAXを見比べてください。代入先は異なりますが、代入後の値からZとNを更新する規則は共通です。`FirstCpu` の `run` メソッドの下、クラスを閉じる波括弧の前に次のメソッドを加えます。
 
 ```java
-void loadA(int value) {
+private void loadA(int value) {
     a = value;
     updateFlags(a);
 }
 
-void transferAtoX() {
+private void transferAtoX() {
     x = a;
     updateFlags(x);
 }
 
-void updateFlags(int value) {
+private void updateFlags(int value) {
     status &= ~(0x02 | 0x80);
     if (value == 0) {
         status |= 0x02;
@@ -305,7 +347,7 @@ Java 21でLDAとBRK、TAX追加後、共通化後、INX追加後の4段階をコ
 INXは `switch` に `case 0xE8 -> incrementX();` を追加し、次のメソッドを `FirstCpu` に入れます。
 
 ```java
-void incrementX() {
+private void incrementX() {
     x = (x + 1) & 0xFF;
     updateFlags(x);
 }
@@ -328,16 +370,16 @@ C0を1増やすとC1です。FFを1増やすと下位8ビットは00になり、
 
 ```java
         FirstCpu whole = run(0xA9, 0xC0, 0xAA, 0xE8, 0x00);
-        check(whole.a == 0xC0 && whole.x == 0xC1
-                && whole.status == 0x80 && whole.pc == 5, "Full program");
+        check(whole.getA() == 0xC0 && whole.getX() == 0xC1
+                && whole.getStatus() == 0x80 && whole.getPc() == 5, "Full program");
 
         FirstCpu wrap = run(0xA9, 0xFF, 0xAA, 0xE8, 0x00);
-        check(wrap.x == 0 && wrap.status == 0x02, "INX FF");
+        check(wrap.getX() == 0 && wrap.getStatus() == 0x02, "INX FF");
 
         FirstCpu twice = new FirstCpu();
-        twice.x = 0xFF;
+        twice.setX(0xFF);
         twice.run(new byte[] {(byte) 0xE8, (byte) 0xE8, 0x00});
-        check(twice.x == 1 && twice.status == 0, "INX twice");
+        check(twice.getX() == 1 && twice.getStatus() == 0, "INX twice");
 ```
 
 全体を実行すると、AはC0、XはC1です。最後のBRKを読んだあとのPCは5で、C1のビット7が1なのでZは0、Nは1です。

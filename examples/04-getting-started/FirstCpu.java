@@ -1,10 +1,42 @@
 public class FirstCpu {
-    int a;
-    int x;
-    int pc;
-    int status;
+    private int a;
+    private int x;
+    private int pc;
+    private int status;
 
-    void run(byte[] program) {
+    public int getA() {
+        return a;
+    }
+
+    public void setA(int value) {
+        requireByteValue(value);
+        a = value;
+    }
+
+    public int getX() {
+        return x;
+    }
+
+    public void setX(int value) {
+        requireByteValue(value);
+        x = value;
+    }
+
+    public int getPc() {
+        return pc;
+    }
+
+    public int getStatus() {
+        return status;
+    }
+
+    private static void requireByteValue(int value) {
+        if (value < 0 || value > 0xFF) {
+            throw new IllegalArgumentException("Register value must be between 0 and 255");
+        }
+    }
+
+    public void run(byte[] program) {
         pc = 0;
         while (true) {
             int opcode = Byte.toUnsignedInt(program[pc]);
@@ -27,22 +59,22 @@ public class FirstCpu {
         }
     }
 
-    void loadA(int value) {
+    private void loadA(int value) {
         a = value;
         updateFlags(a);
     }
 
-    void transferAtoX() {
+    private void transferAtoX() {
         x = a;
         updateFlags(x);
     }
 
-    void incrementX() {
+    private void incrementX() {
         x = (x + 1) & 0xFF;
         updateFlags(x);
     }
 
-    void updateFlags(int value) {
+    private void updateFlags(int value) {
         status &= ~(0x02 | 0x80);
         if (value == 0) {
             status |= 0x02;
