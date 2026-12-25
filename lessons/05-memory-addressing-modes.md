@@ -1,9 +1,25 @@
 # 第5回　メモリのアドレッシングモード
 
-第4回の `INX` まで実装し、`java CheckCpu` が `OK` になった状態から続けます。今日の最初の問いは、**`A9 10` と `A5 10` はどちらも `LDA` なのに、なぜAに入る値が違うのか**です。この違いを、CPUが読むアドレスを一つずつ追いながら確かめます。 [原典「Memory addressing modes」](https://bugzmanov.github.io/nes_ebook/chapter_3_2.html)
+第4回の `java CheckCpu` が `OK` になった状態から続けます。まず、前回のプログラム `A9 C0 AA E8 00` の先頭を思い出しましょう。 [原典「Memory addressing modes」](https://bugzmanov.github.io/nes_ebook/chapter_3_2.html)
+
+## ウォームアップ　同じLDAでも値の取り方が違う（5分）
+
+**`A9 C0` を読むと、Aには何が入ったでしょうか。** 第4回で実装した `LDA #$C0` は、先頭の `A9` で「次のバイトをそのまま使う」と分かり、続く `C0` をAに入れました。このように、使う値が命令の中に書かれている形式を**即値**と呼びます。 [第4回「最初の機械語プログラムを動かす」](https://github.com/JavaGeek7/java-nes-emulator-lesson/blob/main/lessons/04-getting-started.md#1-紙の上でcpuを動かす)
+
+第3回の命令表には、同じ `LDA` に複数の行がありました。Aに値を入れる点は共通で、**値をどこから取るか**が違います。命令表のオペコード欄で、どの形式かを見分けられます。 [第3回「命令表を引く」](https://github.com/JavaGeek7/java-nes-emulator-lesson/blob/main/lessons/03-emulating-cpu.md#4-命令表を引く)
+
+| オペコード | `LDA` の形式 | 次のバイトの使い方 |
+| --- | --- | --- |
+| `A9` | 即値 | そのバイトをAに入れる |
+| `A5` | ゼロページ | そのバイトをメモリの先頭256バイト内のアドレスとして使い、そこにある値をAに入れる |
+
+口頭で確かめましょう。メモリのアドレス `0x0010` に `0x55` が入っているとします。`A9 10` と `A5 10` をそれぞれ実行したら、Aには何が入るでしょうか。表の「次のバイトの使い方」から予想できます。 [ウォームアップの解答](#演習の解答)
+
+第4回のJava版が実装した `LDA` は即値の形式です。今回はまずCPUが命令とデータを同じメモリから読めるようにし、そのあとでメモリの中身を使う `LDA` も実装します。
 
 | 時間 | 到達目標 |
 |---|---|
+| 5分 | `LDA` の命令表を見直し、同じ `LDA` で値の取り方が違うことを思い出す |
 | 10分 | プログラムをCPUのメモリに置き、PCで命令を読む |
 | 10分 | 2バイトのリセットベクタから実行開始位置を決める |
 | 20分 | `LDA` のアドレス計算を実装し、即値・ゼロページ・絶対で動作を確かめる |
@@ -169,178 +185,7 @@ check(cpu.getPc() == 0x8005, "BRK at reset destination");
 
 **アドレッシングモード**は、命令が使う値をどこから取得するかを決める規則です。オペコードの後ろにある指定用のバイトを、この回では**オペランド**と呼びます。たとえば `A5 10` のオペランドは `10` です。ゼロページはメモリの先頭256バイト、`0000`〜`00FF` で、上位バイトが常に `00` なので1バイトで場所を指定できます。 [原典のLDA命令表](https://bugzmanov.github.io/nes_ebook/images/ch3.2/image_2_opcodes.png) · [Easy 6502のアドレッシングモード解説](https://skilldrick.github.io/easy6502/#addressing)
 
-以下の表では、`# 第5回　メモリのアドレッシングモード
-
-第4回の `INX` まで実装し、`java CheckCpu` が `OK` になった状態から続けます。今日の最初の問いは、**`A9 10` と `A5 10` はどちらも `LDA` なのに、なぜAに入る値が違うのか**です。この違いを、CPUが読むアドレスを一つずつ追いながら確かめます。 [原典「Memory addressing modes」](https://bugzmanov.github.io/nes_ebook/chapter_3_2.html)
-
-| 時間 | 到達目標 |
-|---|---|
-| 10分 | プログラムをCPUのメモリに置き、PCで命令を読む |
-| 10分 | 2バイトのリセットベクタから実行開始位置を決める |
-| 20分 | `LDA` のアドレス計算を実装し、即値・ゼロページ・絶対で動作を確かめる |
-| 10分 | `STA` でメモリに書き込み、ゼロページの境界を確かめる |
-| 10分 | 命令表を使って、オペランドの長さとPCの更新を共通化する |
-
-第4回の `FirstCpu.java` を練習用ディレクトリにコピーし、そこに `CheckAddressing.java` を作ります。各段階の確認は、**この2ファイルがあるディレクトリ**で実行します。第4回の `CheckCpu` には、PCが `0` から始まる前提の確認があるため、今回は新しい確認クラスを使います。 [第4回のJavaソース](https://github.com/JavaGeek7/java-nes-emulator-lesson/tree/main/examples/04-getting-started)
-
-```powershell
-javac --release 21 FirstCpu.java CheckAddressing.java
-java CheckAddressing
-```
-
-## 1. 命令とデータを同じメモリに置く（10分）
-
-第4回は `program[pc]` から機械語を読みました。今回は `memory[pc]` から読みます。たとえば `memory[0x8000]` に `0xA9` を置いてPCを `0x8000` にすると、CPUはそのバイトをオペコードとして読みます。同じ配列の `memory[0x0010]` に置いたバイトは、後で `LDA` のデータとして読み出せます。CPUは、**その時点で何を取りにいくか**によって、読んだバイトの意味を決めます。 [原典のCPUとメモリの図](https://bugzmanov.github.io/nes_ebook/images/ch3.2/image_1_von_neuman.png)
-
-CPUが扱うアドレスは16ビットで、`0x0000` から `0xFFFF` までの65,536個です。そこで `new byte[0x10000]` を使います。長さを `0xFFFF` にすると、最後のアドレス `0xFFFF` が配列の範囲から外れます。原典本文の配列宣言は `0xFFFF` ですが、Java版では本文が説明している64 KiBの全域を確保します。実機のNESでは内蔵RAMは2 KiBで、CPUのアドレスによってRAM、カートリッジ、入出力機器などへのアクセスが切り替わります。この回では、そのアドレス空間を一つの読み書き可能な配列で表します。 [原典のメモリ実装](https://bugzmanov.github.io/nes_ebook/chapter_3_2.html)
-
-`FirstCpu` に次を追加し、前回の `run(byte[] program)` を下の `run()` に置き換えます。既存の `loadA`、`transferAtoX`、`incrementX`、`updateFlags` とアクセッサは引き続き使います。
-
-```java
-private static final int PROGRAM_START = 0x8000;
-private final byte[] memory = new byte[0x10000];
-
-public int readByte(int address) {
-    return Byte.toUnsignedInt(memory[address]);
-}
-
-public void writeByte(int address, int value) {
-    requireByteValue(value);
-    memory[address] = (byte) value;
-}
-
-public void load(byte[] program) {
-    System.arraycopy(program, 0, memory, PROGRAM_START, program.length);
-    pc = PROGRAM_START;
-}
-
-public void loadAndRun(byte[] program) {
-    load(program);
-    run();
-}
-
-private int nextByte() {
-    int value = readByte(pc);
-    pc = (pc + 1) & 0xFFFF;
-    return value;
-}
-
-public void run() {
-    while (true) {
-        int opcode = nextByte();
-        switch (opcode) {
-            case 0xA9 -> loadA(nextByte());
-            case 0xAA -> transferAtoX();
-            case 0xE8 -> incrementX();
-            case 0x00 -> {
-                return;
-            }
-            default -> throw new IllegalArgumentException("Unknown opcode: " + opcode);
-        }
-    }
-}
-```
-
-`System.arraycopy` は `program[0]` を `memory[0x8000]` に、`program[1]` を `memory[0x8001]` にコピーします。Javaの `byte` で `0xC0` のビット列を符号付きとして読むと `-64` です。`Byte.toUnsignedInt` で読み出すと、同じビット列を `192` として扱えます。PCはJavaの `int` に保持し、`& 0xFFFF` で16ビットに収めます。たとえば `0xFFFF + 1` はJavaでは `0x10000` になり、マスク後は `0x0000` です。
-
-**実行前の予想。** `load` の直後に `PC=8000`。`A9 C0` を読むと `A=C0`、`PC=8002`。続く `AA` と `E8` で `X=C0 → C1`、`PC=8004`。最後に `00` を読むと、講義用の `BRK` が実行を止め、`PC=8005` になります。`C1` の最上位ビットは1なので、Zは0、Nは1です。今回の `BRK` は停止の目印として使います。実機では割り込み処理へ進みます。
-
-`CheckAddressing.java` に次を書いて実行します。以降の確認コードはすべて、`main` の `System.out.println("OK");` の直前に順に追加します。
-
-```java
-public class CheckAddressing {
-    private static byte[] bytes(int... values) {
-        byte[] result = new byte[values.length];
-        for (int i = 0; i < values.length; i++) {
-            result[i] = (byte) values[i];
-        }
-        return result;
-    }
-
-    private static void check(boolean condition, String label) {
-        if (!condition) {
-            throw new AssertionError(label);
-        }
-    }
-
-    public static void main(String[] args) {
-        FirstCpu cpu = new FirstCpu();
-        cpu.loadAndRun(bytes(0xA9, 0xC0, 0xAA, 0xE8, 0x00));
-        check(cpu.readByte(0x8000) == 0xA9 && cpu.getA() == 0xC0
-                && cpu.getX() == 0xC1 && cpu.getStatus() == 0x80
-                && cpu.getPc() == 0x8005, "Program at 8000");
-
-        System.out.println("OK");
-    }
-}
-```
-
-`Program at 8000` で失敗したら、まずコピー先とPCの初期値を確認します。レジスタだけ合ってPCがずれる場合は、`nextByte()` がオペコードと即値の両方で1回ずつ呼ばれているかを追います。
-
-## 2. リセットベクタからPCを設定する（10分）
-
-**リセットベクタ**は、リセット後に実行する命令のアドレスを格納する場所です。NESのCPUは `0xFFFC` と `0xFFFD` の2バイトを読み、そこからPCを作ります。`0x8000` を格納する場合は、下位バイト `00` が `FFFC`、上位バイト `80` が `FFFD` に入ります。下位バイトから並べる形式を**リトルエンディアン**と呼びます。原典の `AD 00 80` も同じ並びで、`AD` の後ろの `00 80` がアドレス `8000` を表します。 [原典のバイト順とリセットの説明](https://bugzmanov.github.io/nes_ebook/chapter_3_2.html)
-
-取り出した `high=0x80` を `<< 8` で `0x8000` にし、`| low` で下位バイトを合わせます。シフトを省くと、`0x80 | 0x00` は `0x0080` になり、PCは別の場所を指します。逆に書き込むときは、`0x8000 & 0xFF` が `0x00`、`(0x8000 >>> 8) & 0xFF` が `0x80` です。
-
-`FirstCpu` に `RESET_VECTOR`、`readAddress`、`writeAddress`、`reset` を追加し、`load` と `loadAndRun` を置き換えます。`load` の長さチェックは、練習用プログラムとベクタの領域が重なるのを防ぎます。このCPUでは再現しやすい開始状態を作るため、リセット時にA、X、Pを `0` にします。実機ではAやXがリセットでゼロになるとは限らず、割り込み禁止フラグやスタックポインタにもリセット時の挙動があります。 [NESdevの起動・リセット時の測定](https://www.nesdev.org/wiki/CPU_ALL)
-
-```java
-private static final int RESET_VECTOR = 0xFFFC;
-
-private int readAddress(int address) {
-    int low = readByte(address);
-    int high = readByte((address + 1) & 0xFFFF);
-    return (high << 8) | low;
-}
-
-private void writeAddress(int address, int value) {
-    writeByte(address, value & 0xFF);
-    writeByte((address + 1) & 0xFFFF, (value >>> 8) & 0xFF);
-}
-
-public void load(byte[] program) {
-    if (program.length > RESET_VECTOR - PROGRAM_START) {
-        throw new IllegalArgumentException("Program overlaps the reset vector");
-    }
-    System.arraycopy(program, 0, memory, PROGRAM_START, program.length);
-    writeAddress(RESET_VECTOR, PROGRAM_START);
-}
-
-public void reset() {
-    a = 0;
-    x = 0;
-    status = 0;
-    pc = readAddress(RESET_VECTOR);
-}
-
-public void loadAndRun(byte[] program) {
-    load(program);
-    reset();
-    run();
-}
-```
-
-**実行前の予想。** 一つ目の確認の直後、メモリにはプログラムが残っています。そこで `FFFC` の `00` を `04` に変えると、ベクタは `04 80`。リセットで `PC=8004` となり、そこに残っている `00` を読んで停止します。PCを `8000` に固定する実装だと、この確認で違いが出ます。
-
-```java
-check(cpu.readByte(0xFFFC) == 0 && cpu.readByte(0xFFFD) == 0x80,
-        "Reset vector bytes");
-cpu.writeByte(0xFFFC, 0x04);
-cpu.reset();
-check(cpu.getPc() == 0x8004 && cpu.getA() == 0 && cpu.getX() == 0
-        && cpu.getStatus() == 0, "Reset reads vector");
-cpu.run();
-check(cpu.getPc() == 0x8005, "BRK at reset destination");
-```
-
-再実行して `OK` を確認します。`Reset vector bytes` なら書き込み順、`Reset reads vector` なら2バイトの合成かリセット処理を確認します。
-
-## 3. `LDA` が値を取りにいく場所を求める（20分）
-
-**アドレッシングモード**は、命令が使う値をどこから取得するかを決める規則です。オペコードの後ろにある指定用のバイトを、この回では**オペランド**と呼びます。たとえば `A5 10` のオペランドは `10` です。ゼロページはメモリの先頭256バイト、`0000`〜`00FF` で、上位バイトが常に `00` なので1バイトで場所を指定できます。 [原典のLDA命令表](https://bugzmanov.github.io/nes_ebook/images/ch3.2/image_2_opcodes.png) · [Easy 6502のアドレッシングモード解説](https://skilldrick.github.io/easy6502/#addressing)
-
- や `0x` を省いた数値も16進数で表します。各行は独立した例です。プログラムを `8000` にロードし、確認用に `memory[0010]=55`、`memory[0300]=C0` をセットしたとします。
+以下の表では、`#` や `0x` を省いた数値も16進数で表します。各行は独立した例です。プログラムを `8000` にロードし、確認用に `memory[0010]=55`、`memory[0300]=C0` をセットしたとします。
 
 | 命令 | オペコードを読んだ直後 | Aに入れるバイトを探す手順 | LDA直後 |
 |---|---|---|---|
@@ -489,6 +334,14 @@ java CheckAddressing
 ```
 
 ## 演習の解答
+
+<details>
+<summary>ウォームアップ　A9 10とA5 10</summary>
+
+- `A9 10` は直後の `10` を値として使うので、Aに `0x10` が入ります。
+- `A5 10` は直後の `10` をアドレス `0x0010` として使います。そこに置いた値を読むので、Aに `0x55` が入ります。
+
+</details>
 
 <details>
 <summary>命令表とPCの更新を見る</summary>
