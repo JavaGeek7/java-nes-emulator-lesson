@@ -7,7 +7,7 @@ Java SE 21を使い、NESエミュレータを作りながら、CPU、メモリ�
 ## 原典と講義の進め方
 
 - Bugzmanovの『Writing NES Emulator in Rust』を原典とする。
-- 講義の単元は、原典の章・節の区切りと順序に合わせる。各単元の資料に、対応する原典の章・節へのリンクを記載する。
+- 講義は下記の全体カリキュラムに従い、原典の章・節の順序を守る。一つの節を複数回に配分できる。各単元の資料に、対応する原典の章・節へのリンクを記載する。
 - 各単元では、原典で概念を説明する順序、機能を実装する順序、動作確認や演習を行うタイミングに沿って進める。
 - 各回の到達目標、例、演習、解答は、その回までに学んだ知識で完結させる。未習の概念が必要なら、その場で説明する。後続回のコードや課題を、現在の講義を理解するための前提にしない。
 - Rustで書かれた実装は、元の処理と学習目標を保ちながらJavaに置き換える。型やライブラリが異なる箇所では、どの挙動をJavaで再現するのかを説明する。
@@ -17,6 +17,68 @@ Java SE 21を使い、NESエミュレータを作りながら、CPU、メモリ�
 
 原典  
 https://bugzmanov.github.io/nes_ebook/index.html
+
+## 絶対遵守事項　原典の網羅と各回60分
+
+- この表を回番号・順序・担当範囲の基準とする。原典の単元と授業1回は別の単位である。節をまたいで先取りせず、節の完了条件を満たしてから次へ進む。
+- 各節の初回を準備する時点で、原典本文の冒頭から末尾、図表、途中コード、問い、読者演習、テスト、参考リンク、節末の完成コードを棚卸しする。講義資料には「原典の項目／担当回／説明・演習・Javaコードの位置／確認結果」を記録する。参照先は目的と該当箇所を示し、完成コードだけにある必須機能にも担当回を割り当てる。
+- 担当回で必ず説明・確認する。Javaへの置換、教材上の簡略化、権利上使えない素材は理由・学習への影響・同じ目的の代替確認を記録する。未確認・未実装は未完了とし、時間不足を理由に削除、任意課題化、完了扱いしない。
+- 1回の標準配分は復習5分、図と予想10分、段階実装20分、動作確認10分、演習・答え合わせ10分、まとめと予備5分。準備時に初心者の入力・実行・失敗時の確認を含めて再見積もりする。60分に収まらない場合は公開前に未公開回を分割し、番号・後続の対応表・READMEを同時に更新する。公開済み番号は維持する。
+- 各節の最終回で棚卸し表の未割当・未確認を点検する。CPU 3.3は公式151形式、5.1は非公式を含む256個の値について、命令・形式・入力・期待状態・検証結果を照合する。命令表の行数や一部のテスト成功だけで章全体を完了としない。
+- 下表は計画であり受講・検証実績ではない。第1〜5回は既刊。第6回の既刊資料にはSBC・スタック・分岐も含まれるが、改訂後の第6回はADCが対象。既存の説明・コード・テストを各担当回へ引き継ぎ、重複と欠落を照合する。学習者は第5回の最終演習を確認済み。次は第6回ADCから進める。
+- 原典の基準は[公式目次](https://github.com/bugzmanov/nes_ebook/blob/8f4b993a679f15d17510c654d939ecf19894f849/src/SUMMARY.md)。原典更新時は目次・本文・完成コードの差分を確認し、対象回を更新する。現時点のAPU章は予告画像のみ。最終回の振り返りは本講義独自の演習である。
+
+## 第1回から最終回までの全体カリキュラム
+
+| 講義（各60分枠） | 原典 | 到達目標・確認内容 |
+|---|---|---|
+| 第1回　はじめに | [1](https://bugzmanov.github.io/nes_ebook/chapter_1.html) | NESを選ぶ理由、Rustを使う原典の意図、前提知識と資料をJavaでの学び方に結びつける。 |
+| 第2回　NESの構成 | [2](https://bugzmanov.github.io/nes_ebook/chapter_2.html) | CPU・PPU・APU・RAM・カートリッジ・入力機器の接続を図で追う。 |
+| 第3回　CPUをエミュレートする | [3](https://bugzmanov.github.io/nes_ebook/chapter_3.html) | レジスタ・フラグ・命令表を読み、命令の取得から実行までを紙上で追う。 |
+| 第4回　最初の機械語プログラムを動かす | [3.1](https://bugzmanov.github.io/nes_ebook/chapter_3_1.html) | LDA・TAX・INXと教材の停止処理を組み立て、ゼロ・負・桁あふれを確認する。 |
+| 第5回　メモリのアドレッシングモード | [3.2](https://bugzmanov.github.io/nes_ebook/chapter_3_2.html) | リセットベクタ、LDA・STA、直接・添字・間接指定、命令表によるPC更新を確認する。 |
+| 第6回　ADCの加算とフラグ | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | 即値で入力C・C/V/Z/Nを実装。FF＋01と7F＋01をメモリ→A・P・PCの図で比較する。 |
+| 第7回　SBCの減算と借り | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | 即値とSECを実装。反転加算を共通化し、入力C、借り、正負の境界を確認する。 |
+| 第8回　算術命令のアドレッシングモード | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | 第5回の番地計算を再利用し、ADC・SBCの各8形式の番地・結果・PCを検証する。 |
+| 第9回　スタックとPの保存・復元 | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | SP、push/pop、PHA・PLA・PHP・PLP。保存バイトのビット4・5と内部Pの表現差を追う。 |
+| 第10回　スタック上の復帰先とRTI | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | P・PCの順序、SPの境界、割り込み時とPHPの保存値を比較し、用意した復帰先から実行する。 |
+| 第11回　条件分岐と相対番地 | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | 8種類の分岐をフラグ別に登録し、成立・不成立と前後への変位を確認する。 |
+| 第12回　ジャンプとサブルーチン | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | JMP絶対・間接（ページ末尾を含む）、JSR・RTSの戻り番地とPCの二重更新を確認する。 |
+| 第13回　論理演算とビット検査 | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | AND・ORA・EOR・BIT。マスクで値を選び、Aを更新する命令とフラグだけを変える命令を追う。 |
+| 第14回　比較と増減 | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | CMP・CPX・CPY、INC・DEC・INX・INY・DEX・DEY。等値・大小と8ビット境界を比較する。 |
+| 第15回　シフトとローテート | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | ASL・LSR・ROL・RORのA形式とメモリ形式。押し出すビットと入力Cを追う。 |
+| 第16回　レジスタのロード・ストア・転送 | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | LDX・LDY・STX・STY、TAX・TAY・TXA・TYA・TSX・TXS。合法な添字形式とPの保持を確認する。 |
+| 第17回　フラグ操作と公式命令の総合確認 | [3.3](https://bugzmanov.github.io/nes_ebook/chapter_3_3.html) | CLC・SEC・CLI・SEI・CLV・CLD・SED、NOP・教材版BRK。原典の151形式を照合し、NESでのDの扱いを区別する。 |
+| 第18回　最初のゲームのメモリ配置 | [3.4](https://bugzmanov.github.io/nes_ebook/chapter_3_4.html) | 命令列・アセンブリ・画面領域・入力・乱数の対応、0600からのロードと命令ごとのコールバックを検証する。 |
+| 第19回　入力と描画を結ぶゲームループ | [3.4](https://bugzmanov.github.io/nes_ebook/chapter_3_4.html) | 原典のSDLの役割をJava標準APIで再現。入力、乱数、32×32画面の色変換、変更時更新、実行速度を確認する。 |
+| 第20回　CPUバスとRAMのミラー | [4](https://bugzmanov.github.io/nes_ebook/chapter_4.html) | メモリマップからアクセス先を判定し、2 KiB RAMが複数番地から同じ値を返すことを確認する。 |
+| 第21回　バスをCPUに接続する | [4](https://bugzmanov.github.io/nes_ebook/chapter_4.html) | メモリアクセスをバスへ移し、PPU予約領域・ミラーと前段のCPUテストを確認する。 |
+| 第22回　カートリッジとiNESヘッダ | [5](https://bugzmanov.github.io/nes_ebook/chapter_5.html) | 基板、PRG・CHR、mapper、ミラー種別、形式・版・trainer有無をヘッダから読む。 |
+| 第23回　ROMの切り出しとMapper 0 | [5](https://bugzmanov.github.io/nes_ebook/chapter_5.html) | trainerを考慮して領域を取り出し、16/32 KiB PRGの読み出しとROM書き込み時の扱いを検証する。 |
+| 第24回　テストROMと命令トレース | [5.1](https://bugzmanov.github.io/nes_ebook/chapter_5_1.html) | nestestの開始条件、命令前のPC・バイト・レジスタ・SPを揃え、ログ書式テストを実行する。 |
+| 第25回　実効番地の表示とログ比較 | [5.1](https://bugzmanov.github.io/nes_ebook/chapter_5_1.html) | 各形式の番地・参照値を表示し、基準ログの最初の不一致から原因を追う。 |
+| 第26回　非公式命令と命令長 | [5.1](https://bugzmanov.github.io/nes_ebook/chapter_5_1.html) | 最初の未知命令04から、複数形式のNOP、別名命令、PCとログのずれを確認する。 |
+| 第27回　非公式命令のシフトと論理演算 | [5.1](https://bugzmanov.github.io/nes_ebook/chapter_5_1.html) | SLO・RLA・SRE・RRAの読み書きと後段の演算、入力・出力Cを比較する。 |
+| 第28回　非公式命令の増減・ロード・ストア | [5.1](https://bugzmanov.github.io/nes_ebook/chapter_5_1.html) | DCP・ISC・LAX・SAXなどの複合動作を追い、各形式をログと照合する。 |
+| 第29回　残る非公式命令と全256値の監査 | [5.1](https://bugzmanov.github.io/nes_ebook/chapter_5_1.html) | 即値・特殊ストア・不安定命令・停止系を原典コードの扱いと照合。256値の対応と実機との差を区別し、4015参照時のログ差まで検証する。 |
+| 第30回　PPUの役割と描画の流れ | [6](https://bugzmanov.github.io/nes_ebook/chapter_6.html) | フレーム、タイル、背景、スプライト、スクロール、CPUとの同期を一枚の図で説明する。 |
+| 第31回　PPUメモリとアドレスレジスタ | [6.1](https://bugzmanov.github.io/nes_ebook/chapter_6_1.html) | CHR・VRAM・パレット・OAMの役割、2006の上下ラッチと14ビット番地を確認する。 |
+| 第32回　データポートとミラーリング | [6.1](https://bugzmanov.github.io/nes_ebook/chapter_6_1.html) | 2000で選ぶ増分、2007の読み出しバッファとパレット例外、水平・垂直ミラーを検証する。 |
+| 第33回　PPUの残りのレジスタとバス接続 | [6.1](https://bugzmanov.github.io/nes_ebook/chapter_6_1.html) | CTRL・MASK・STATUS・OAM・SCROLL・DMA、2000〜3FFFのミラーとアクセス方向を実装し、原典の演習・テストを確認する。 |
+| 第34回　CPUとPPUのクロック | [6.2](https://bugzmanov.github.io/nes_ebook/chapter_6_2.html) | 命令サイクル・分岐やページ境界の加算、CPU対PPUの比、走査線とフレームをtickで追う。 |
+| 第35回　VBlankとNMIの発生 | [6.2](https://bugzmanov.github.io/nes_ebook/chapter_6_2.html) | STATUS・CTRLの変化、VBlank中のNMI有効化、フレーム境界と割り込み通知を検証する。 |
+| 第36回　CPUの割り込み処理 | [6.2](https://bugzmanov.github.io/nes_ebook/chapter_6_2.html) | PCとPの保存、ベクタからの分岐、RTIまでを追い、NMIとIRQ・リセット・BRKの違いを確認する。 |
+| 第37回　CHRのビットプレーンと色 | [6.3](https://bugzmanov.github.io/nes_ebook/chapter_6_3.html) | 2バンク、1タイル16バイト、2面のビットから画素番号を得てシステムパレットで色を引く。 |
+| 第38回　タイルをフレームへ描画する | [6.3](https://bugzmanov.github.io/nes_ebook/chapter_6_3.html) | RGBフレーム、座標変換、単一タイルからタイル一覧までを自作データで表示・照合する。 |
+| 第39回　ネームテーブルから背景を描く | [6.4](https://bugzmanov.github.io/nes_ebook/chapter_6_4.html) | タイル番号とバンクを選び、フレーム更新をバスのコールバックへ接続する。 |
+| 第40回　属性テーブルと背景パレット | [6.4](https://bugzmanov.github.io/nes_ebook/chapter_6_4.html) | 属性バイトの象限とパレットを読み、隣接タイルの色の違いを予想する。 |
+| 第41回　OAMからスプライトを描く | [6.4](https://bugzmanov.github.io/nes_ebook/chapter_6_4.html) | 位置・タイル・色・透明色・反転・重なりを追い、背景と合成した静止画を確認する。 |
+| 第42回　ジョイパッドのシリアル読み出し | [7](https://bugzmanov.github.io/nes_ebook/chapter_7.html) | 周辺機器の種類、4016・4017、ストローブと8ボタンの順序・読み切った後の値を検証する。 |
+| 第43回　キー入力とゲームの接続 | [7](https://bugzmanov.github.io/nes_ebook/chapter_7.html) | 押下・解放をボタン状態へ写し、バスとフレーム更新に接続して入力結果を確認する。 |
+| 第44回　スプライト0ヒットと走査位置 | [8](https://bugzmanov.github.io/nes_ebook/chapter_8.html) | STATUSのヒット・overflow、ポーリングと画面途中の更新、原典の簡略化を図示する。 |
+| 第45回　横スクロール | [8](https://bugzmanov.github.io/nes_ebook/chapter_8.html) | 基準ネームテーブル、ミラー種別、SCROLLのX/Y、表示矩形を使い、境界をまたぐ2画面を合成する。 |
+| 第46回　縦スクロールと画面の統合 | [8](https://bugzmanov.github.io/nes_ebook/chapter_8.html) | 縦方向の切り出しと移動、テーブルごとの属性・色、スプライトの位置をテスト画面で確認する。 |
+| 第47回　APU章の位置づけとあとがき | [9](https://bugzmanov.github.io/nes_ebook/chapter_9.html)・[afterwords](https://bugzmanov.github.io/nes_ebook/afterwords.html) | APUの公開状況と原典の結び・著者の参照先を確認。既習のCPU・バス・PPU・入力の連携を実演し、実機との差と未実施項目を振り返る。 |
 
 ## 講義で大切にすることと毎回の確認
 
@@ -36,7 +98,7 @@ https://bugzmanov.github.io/nes_ebook/index.html
 
 ## 講義の分量と説明
 
-- 実装を伴う単元と、その前提となる仕組みを体系的に学ぶ単元は、説明、手を動かす時間、演習を合わせて約1時間を目安にする。実装を伴う場合は動作確認も含める。段階ごとの所要時間と到達目標を示す。
+- 実装を伴う単元と、その前提となる仕組みを体系的に学ぶ単元は、説明、手を動かす時間、演習を合わせて各回60分以内に配分する。実装を伴う場合は動作確認も含める。段階ごとの所要時間と到達目標を示す。
 - 対応する原典の節を冒頭から末尾まで確認し、本文に加えて図表、コードの途中段階、テスト、問いかけ、演習、参照先も押さえる。各要素の学習上の役割をJavaでの講義に反映し、省略や変更があれば理由を説明する。
 - エミュレータ作成が初めての学習者を想定し、各段階で目的を示す。実装を扱う段階では、どのクラスやメソッドのどこにコードを足すか、各フィールドや式が実機の何を表すかを説明する。配列の添字、数値の型、ビット演算などは、具体的な入力と中間値を使って追う。
 - 実装を扱う段階では、意味のある変更ごとに、実行前の予想、コードの実行、結果の確認を挟む。CPUの命令を扱うときは、読み取ったバイトと、命令の前後で変わるPC・レジスタ・フラグを対応づけ、典型的な間違いも結果から見分けられるようにする。演習には取り組む時間を取り、ヒントと解答を分ける。
