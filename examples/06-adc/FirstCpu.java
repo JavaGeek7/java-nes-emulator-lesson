@@ -5,7 +5,6 @@ public class FirstCpu {
     private int x;
     private int pc;
     private int status;
-    private int sp;
 
     public int getA() {
         return a;
@@ -84,7 +83,6 @@ public class FirstCpu {
         x = 0;
         y = 0;
         status = 0;
-        sp = 0xFD;
         pc = readAddress(RESET_VECTOR);
     }
 
@@ -136,40 +134,10 @@ public class FirstCpu {
         writeByte(operandAddress(mode), a);
     }
 
-    private void push(int value) {
-        writeByte(0x0100 | sp, value);
-        sp = (sp - 1) & 0xFF;
-    }
-
-    private int pop() {
-        sp = (sp + 1) & 0xFF;
-        return readByte(0x0100 | sp);
-    }
-
-    private void pullStatus() {
-        status = pop() & ~0x30;
-    }
-
     public void run() {
         while (true) {
             int opcode = nextByte();
             switch (opcode) {
-                case 0x38 -> status |= C_MASK;
-                case 0x08 -> push(status | 0x30);
-                case 0x28 -> pullStatus();
-                case 0x40 -> {
-                    pullStatus();
-                    int low = pop();
-                    int high = pop();
-                    pc = (high << 8) | low;
-                }
-                case 0xD0 -> {
-                    int offset = (byte) nextByte();
-                    if ((status & 0x02) == 0) {
-                        pc = (pc + offset) & 0xFFFF;
-                    }
-                }
-                case 0x4C -> pc = readAddress(pc);
                 case 0xAA -> transferAtoX();
                 case 0xE8 -> incrementX();
                 case 0x00 -> {
@@ -180,27 +148,12 @@ public class FirstCpu {
         }
     }
 
-    private enum Action { LDA, STA, ADC, SBC }
+    private enum Action { LDA, STA, ADC }
 
     private record Instruction(Action action, Mode mode, int length) {}
 
     private static final Map<Integer, Instruction> MEMORY_OPS = Map.ofEntries(
             Map.entry(0x69, new Instruction(Action.ADC, Mode.IMMEDIATE, 2)),
-            Map.entry(0x65, new Instruction(Action.ADC, Mode.ZERO_PAGE, 2)),
-            Map.entry(0x75, new Instruction(Action.ADC, Mode.ZERO_PAGE_X, 2)),
-            Map.entry(0x6D, new Instruction(Action.ADC, Mode.ABSOLUTE, 3)),
-            Map.entry(0x7D, new Instruction(Action.ADC, Mode.ABSOLUTE_X, 3)),
-            Map.entry(0x79, new Instruction(Action.ADC, Mode.ABSOLUTE_Y, 3)),
-            Map.entry(0x61, new Instruction(Action.ADC, Mode.INDIRECT_X, 2)),
-            Map.entry(0x71, new Instruction(Action.ADC, Mode.INDIRECT_Y, 2)),
-            Map.entry(0xE9, new Instruction(Action.SBC, Mode.IMMEDIATE, 2)),
-            Map.entry(0xE5, new Instruction(Action.SBC, Mode.ZERO_PAGE, 2)),
-            Map.entry(0xF5, new Instruction(Action.SBC, Mode.ZERO_PAGE_X, 2)),
-            Map.entry(0xED, new Instruction(Action.SBC, Mode.ABSOLUTE, 3)),
-            Map.entry(0xFD, new Instruction(Action.SBC, Mode.ABSOLUTE_X, 3)),
-            Map.entry(0xF9, new Instruction(Action.SBC, Mode.ABSOLUTE_Y, 3)),
-            Map.entry(0xE1, new Instruction(Action.SBC, Mode.INDIRECT_X, 2)),
-            Map.entry(0xF1, new Instruction(Action.SBC, Mode.INDIRECT_Y, 2)),
             Map.entry(0xA9, new Instruction(Action.LDA, Mode.IMMEDIATE, 2)),
             Map.entry(0xA5, new Instruction(Action.LDA, Mode.ZERO_PAGE, 2)),
             Map.entry(0xB5, new Instruction(Action.LDA, Mode.ZERO_PAGE_X, 2)),
@@ -227,8 +180,7 @@ public class FirstCpu {
         switch (instruction.action()) {
             case LDA -> lda(instruction.mode());
             case STA -> sta(instruction.mode());
-            case ADC -> addWithCarry(readByte(operandAddress(instruction.mode())));
-            case SBC -> addWithCarry(readByte(operandAddress(instruction.mode())) ^ 0xFF);
+            case ADC -> adc(instruction.mode());
         }
         pc = (pc + instruction.length() - 1) & 0xFFFF;
     }
@@ -236,7 +188,8 @@ public class FirstCpu {
     private static final int C_MASK = 0x01;
     private static final int V_MASK = 0x40;
 
-    private void addWithCarry(int value) {
+    private void adc(Mode mode) {
+        int value = readByte(operandAddress(mode));
         int carryIn = status & C_MASK;
         int sum = a + value + carryIn;
         int signedSum = (byte) a + (byte) value + carryIn;
