@@ -26,7 +26,8 @@
 | 10分 | 2バイトのリセットベクタから実行開始位置を決める |
 | 20分 | `LDA` のアドレス計算を実装し、即値・ゼロページ・絶対で動作を確かめる |
 | 10分 | `STA` でメモリに書き込み、ゼロページの境界を確かめる |
-| 10分 | 命令表を使って、オペランドの長さとPCの更新を共通化する |
+| 7分 | 既存の命令を表に移し、オペランドの長さとPCの更新を共通化する |
+| 8分 | 表に残りのLDA・STAを加え、添字と境界で確かめる |
 
 第4回の `FirstCpu.java` を練習用ディレクトリにコピーし、そこに `CheckAddressing.java` を作ります。各段階の確認は、**この2ファイルがあるディレクトリ**で実行します。第4回の `CheckCpu` には、PCが `0` から始まる前提の確認があるため、今回は新しい確認クラスを使います。 [第4回のJavaソース](https://github.com/JavaGeek7/java-nes-emulator-lesson/tree/main/examples/04-getting-started)
 
@@ -255,6 +256,8 @@ check(cpu.getPc() == 0x8005, "BRK at reset destination");
 
 `FirstCpu` の `x` の近くに `private int y;` を加え、`reset()` の `x = 0;` の次に `y = 0;` を入れます。この段階ではアドレス計算を先に用意し、原典本文の例と同じく `LDA` の基本3形式を命令につなぎます。
 
+`enum` は、選べる値をあらかじめ列挙するJavaの型です。ここでは `Mode.IMMEDIATE` が即値、`Mode.ZERO_PAGE` がゼロページを表します。`lda(Mode.ZERO_PAGE)` と渡すと、`operandAddress()` の `case ZERO_PAGE` が選ばれます。
+
 ```java
 private enum Mode {
     IMMEDIATE, ZERO_PAGE, ZERO_PAGE_X, ZERO_PAGE_Y,
@@ -362,17 +365,20 @@ check(store.readByte(0x0010) == 0xFF && store.readByte(0x0000) == 0xFF
 
 再実行して `OK` を確認します。`0100` に `FF` が入った場合は、ゼロページ,Xの `& 0xFF` を確認します。
 
-## 5. 演習　命令表からPCを進める（10分）
+## 5. 演習　命令表からPCを進める（15分）
 
-原典の最後の課題です。今の `run()` では、`LDA` と `STA` の各分岐にPCの更新を書いています。**オペコードごとに「処理・モード・命令全体の長さ」を表に持てば、PCの更新をどこにまとめられるでしょうか。** まず3分ほど、`A5 10` と `AD 00 03` の2行を表にし、`nextByte()` の後に進めるバイト数を書いてみてください。その後、残りの行を追加し、既存の確認を再実行します。原典の表には実行時間を表すサイクル数もあります。この回ではアドレス計算と命令の進み方に絞り、Javaの表にはPCの更新に使う長さを入れます。 [原典の命令表の図](https://bugzmanov.github.io/nes_ebook/images/ch3.2/image_3_ideal_state.png) · [原典の完成コード](https://github.com/bugzmanov/nes_ebook/tree/master/code/ch3.2)
+原典の最後の課題です。オペコードごとに処理・モード・命令全体の長さを表に持てば、PCの更新をどこにまとめられるでしょうか。原典の表にはサイクル数もあります。この回では番地計算と命令の進み方に絞り、Javaの表にはPCの更新に使う長さを入れます。 [原典の命令表の図](https://bugzmanov.github.io/nes_ebook/images/ch3.2/image_3_ideal_state.png) · [原典の完成コード](https://github.com/bugzmanov/nes_ebook/tree/master/code/ch3.2)
 
-**ヒント。** `AD` の長さはオペコード込みで3バイトです。`nextByte()` が `AD` を読んだ直後、PCはすでに `8001` にあります。`lda()` がこのPCを使ってアドレスを読み終えた時点で、残りの何バイト分を進めれば `8003` になるかを考えます。
+1. **既存の5形式を表に移す（7分）。** まず3分ほど、`A5 10` と `AD 00 03` の2行を紙に書き、オペコードを読んだ後に進めるバイト数を考えます。残りの3形式も表に移し、第4節までの確認を再実行して、A・P・PCや書き込み先が従来どおりであることを確かめます。
+2. **残りのLDA・STAの形式を表に加える（8分）。** 同じ `lda()`・`sta()` と、第3節で作った番地計算を使います。例えば `BD FF 03` はXが `01` なら `0400` を読みます。命令表で `BD` のモードと長さを調べて1行追加し、データと命令後のPCを予想してから、追加の確認を実行します。
 
-確認コードは各段階で `OK` になりました。命令表の解答でも、既存の確認と末尾の間接参照の確認を実行しています。検証環境はJDK 25で、コンパイルには `javac --release 21` を使用しました。サイクル数や実機の割り込み動作は今回の確認範囲外です。
+**ヒント。** `AD` はオペコード込みで3バイトです。`nextByte()` が `AD` を読んだ直後、PCはすでに `8001` にあります。`lda()` が番地を読み終えた時点で、残りの何バイト分を進めれば `8003` になるかを考えます。 [命令表とPCの更新の解答](#演習の解答)
+
+第1〜4節、演習の段階1・2、完成版は、JDK 21でコンパイルして実行し、各段階で `OK` を確認しました。サイクル数や実機の割り込み動作は今回の確認範囲外です。
 
 ## 完成版の実行
 
-完成版の [FirstCpu.java](../examples/05-memory-addressing-modes/FirstCpu.java) と [CheckAddressing.java](../examples/05-memory-addressing-modes/CheckAddressing.java) には、末尾の命令表と間接参照の確認まで含まれています。リポジトリのルートから次を実行すると、すべての確認が通った場合に `OK` と表示されます。
+完成版の [FirstCpu.java](../examples/05-memory-addressing-modes/FirstCpu.java) と [CheckAddressing.java](../examples/05-memory-addressing-modes/CheckAddressing.java) には、末尾の命令表と追加形式の確認まで含まれています。リポジトリのルートから次を実行すると、すべての確認が通った場合に `OK` と表示されます。
 
 ```powershell
 cd examples/05-memory-addressing-modes
@@ -521,9 +527,9 @@ absolute.loadAndRun(bytes(0xAD, 0x00, 0x03, 0xA5, 0xFF, 0x00));
 
 ### 間接参照のテスト：番地が書かれた場所を経由する
 
-**最後の2つで確かめたいことは、ゼロページの端で2バイトの番地を読み出すとき、正しく先頭へ折り返すかです。** 番地情報が置かれた場所を指すものを、ここではポインタと呼びます。
+**間接Xと間接Yの代表例で、ゼロページの端から2バイトの番地を読み出すときの折り返しと、添字を足す順番を確かめます。** 番地情報が置かれた場所を指すものを、ここではポインタと呼びます。
 
-準備では、次の3か所へ値を書いています。
+間接Xの確認では、次の3か所へ値を書きます。
 
 | 番地 | 中身 | 今回の使い方 |
 |---|---|---|
@@ -533,7 +539,7 @@ absolute.loadAndRun(bytes(0xAD, 0x00, 0x03, 0xA5, 0xFF, 0x00));
 
 通常の番地の並びで `00FF` の次は `0100` ですが、**この間接参照でゼロページ内の2バイトを読むときは、`00FF` の次を `0000` に戻して読みます。** そのため `00` と `03` を組み合わせて、行き先の番地 `0300` を得られます。
 
-1本目の `A9 01 AA A1 FE 00` は、次の順番です。
+間接Xの `A9 01 AA A1 FE 00` は、次の順番です。
 
 ```text
 A9 01：Aに01を入れる
@@ -546,16 +552,16 @@ A1 FE：先にFE + Xの01を計算する → FF
 
 PCは、`8000 → 8002 → 8003 → 8005 → 8006` と進みます。`Indexed indirect pointer wraps in zero page` は、Aが `55`、最後のPCが `8006` かを確認します。上位バイトを誤って `0100` から読むと、そこは初期値の `00` なので行き先は `0000` になり、Aにはその中身の `03` が入って失敗します。
 
-2本目の `B1 FF 00` は、足す順番が違います。
+間接Yの `B1 FF 00` では、新しいCPUにプログラムを置いてリセットしてから、確認用にYを `01` にします。`00FF` に下位バイト `FF`、`0000` に上位バイト `03` を置き、`0400` に読み出す値 `C0` を置きます。
 
 ```text
-B1 FF：先に00FFの00と、0000の03を読む → 基本の番地は0300
-       その後でYを足す → 今回はYが00なので0300のまま
-       0300番地の55をAへ入れる
+B1 FF：先に00FFのFFと、0000の03を読む → 基準番地は03FF
+       その後でYの01を足す → 行き先は0400
+       0400番地のC0をAへ入れる
 00   ：終了
 ```
 
-同じ `indexed` を使いますが、`loadAndRun()` はレジスタをリセットするので、この実行時のX・Yは0です。メモリに置いた3か所の値は残っています。PCは `8000 → 8002 → 8003` と進みます。`Indirect indexed pointer wraps in zero page` は、Aが `55`、PCが `8003` かを確認します。今回はYが0なので、Yを足した結果の違いではなく、ポインタの読み出し境界を確認するテストです。
+PCは `8000 → 8002 → 8003` と進みます。`LDA indirect Y adds Y` は、Aが `C0`、Pが `80`（Nが1、Zが0）、PCが `8003` になることを確認します。Yを足し忘れると `03FF` の初期値 `00` を読むため、確認に失敗します。
 
 ### 読むときの手順
 
@@ -584,7 +590,11 @@ PCは命令とオペランドを読んだバイト数で追います。たとえ
 
 `A5 10` の長さは2なので、オペコードを読んだ後に残り1バイト進めます。`AD 00 03` の長さは3なので、残り2バイトです。共通の式は `命令全体の長さ - 1` です。先にPCを進めると `operandAddress()` が次の命令の位置を見てしまうため、`lda()` または `sta()` の実行後に更新します。
 
-ファイルの先頭に `import java.util.Map;` を追加し、次を `FirstCpu` の中に入れます。`record` は3項目を一組のデータとして持たせるJavaの型です。`Map` では `0xA5` などのオペコードをキーにして、その組を引きます。
+**段階1。既存の5形式で表を作る。** ファイルの先頭に `import java.util.Map;` を追加し、次を `FirstCpu` の中に入れます。
+
+- `Action` は `LDA`・`STA` のどちらを実行するかを表す `enum` です。`Mode` は番地の求め方を表します。
+- `record Instruction(Action action, Mode mode, int length)` は、処理・モード・長さを一組にするJavaの型です。宣言した項目は `action()`、`mode()`、`length()` で読み出せます。
+- `Map<Integer, Instruction>` は整数のオペコードをキーにして、その命令の設定を引く表です。`Map.entry` はキーと設定の組を1つ作り、`Map.ofEntries` は組を集めて変更できない表を作ります。`get(opcode)` は該当する設定を返します。未登録なら `null` なので、未知の命令として扱います。
 
 ```java
 private enum Action { LDA, STA }
@@ -594,19 +604,9 @@ private record Instruction(Action action, Mode mode, int length) {}
 private static final Map<Integer, Instruction> MEMORY_OPS = Map.ofEntries(
         Map.entry(0xA9, new Instruction(Action.LDA, Mode.IMMEDIATE, 2)),
         Map.entry(0xA5, new Instruction(Action.LDA, Mode.ZERO_PAGE, 2)),
-        Map.entry(0xB5, new Instruction(Action.LDA, Mode.ZERO_PAGE_X, 2)),
         Map.entry(0xAD, new Instruction(Action.LDA, Mode.ABSOLUTE, 3)),
-        Map.entry(0xBD, new Instruction(Action.LDA, Mode.ABSOLUTE_X, 3)),
-        Map.entry(0xB9, new Instruction(Action.LDA, Mode.ABSOLUTE_Y, 3)),
-        Map.entry(0xA1, new Instruction(Action.LDA, Mode.INDIRECT_X, 2)),
-        Map.entry(0xB1, new Instruction(Action.LDA, Mode.INDIRECT_Y, 2)),
         Map.entry(0x85, new Instruction(Action.STA, Mode.ZERO_PAGE, 2)),
-        Map.entry(0x95, new Instruction(Action.STA, Mode.ZERO_PAGE_X, 2)),
-        Map.entry(0x8D, new Instruction(Action.STA, Mode.ABSOLUTE, 3)),
-        Map.entry(0x9D, new Instruction(Action.STA, Mode.ABSOLUTE_X, 3)),
-        Map.entry(0x99, new Instruction(Action.STA, Mode.ABSOLUTE_Y, 3)),
-        Map.entry(0x81, new Instruction(Action.STA, Mode.INDIRECT_X, 2)),
-        Map.entry(0x91, new Instruction(Action.STA, Mode.INDIRECT_Y, 2))
+        Map.entry(0x95, new Instruction(Action.STA, Mode.ZERO_PAGE_X, 2))
 );
 
 private void executeMemoryInstruction(int opcode) {
@@ -625,7 +625,24 @@ private void executeMemoryInstruction(int opcode) {
 
 `run()` の `switch` では、`A9`、`A5`、`AD`、`85`、`95` の個別分岐を取り除き、`default` を `default -> executeMemoryInstruction(opcode);` に置き換えます。`TAX`、`INX`、`BRK` の分岐はそのまま使います。
 
-次の確認は、`00FF` と `0000` に置いた `00 03` から `0300` を読み出すものです。1本目では `LDA #$01` と `TAX` の直後に `X=01` なので、`FE+01` でポインタの位置が `00FF` になります。2本目では `loadAndRun()` がYを `0` にしてから `B1 FF` を実行するので、`0300+0` から同じ `55` を読みます。2本目で確認するのはポインタの読み出し境界です。
+例として `A5 10 00` を追います。`8000` の `A5` を読むとPCは `8001` です。`get(0xA5)` が返す行の `action()` は `LDA`、`mode()` は `ZERO_PAGE`、`length()` は `2` です。`lda(Mode.ZERO_PAGE)` は `8001` の `10` を番地指定として読み、`0010` の `55` をAに入れます。ZとNはともに0です。その後、`2 - 1` バイト進めるのでPCは `8002` になり、次の `00` で停止して `8003` になります。ここで第4節までの確認を再実行し、`OK` を確認します。
+
+**段階2。残りの形式を追加する。** 表の最後の `0x95` の行にカンマを付け、次の行を加えます。番地計算とPC更新は段階1の処理をそのまま使います。`ZERO_PAGE_Y` は番地計算の候補にありますが、対応するLDA・STAのオペコードがないため、この表からは実行しません。
+
+```java
+Map.entry(0xB5, new Instruction(Action.LDA, Mode.ZERO_PAGE_X, 2)),
+Map.entry(0xBD, new Instruction(Action.LDA, Mode.ABSOLUTE_X, 3)),
+Map.entry(0xB9, new Instruction(Action.LDA, Mode.ABSOLUTE_Y, 3)),
+Map.entry(0xA1, new Instruction(Action.LDA, Mode.INDIRECT_X, 2)),
+Map.entry(0xB1, new Instruction(Action.LDA, Mode.INDIRECT_Y, 2)),
+Map.entry(0x8D, new Instruction(Action.STA, Mode.ABSOLUTE, 3)),
+Map.entry(0x9D, new Instruction(Action.STA, Mode.ABSOLUTE_X, 3)),
+Map.entry(0x99, new Instruction(Action.STA, Mode.ABSOLUTE_Y, 3)),
+Map.entry(0x81, new Instruction(Action.STA, Mode.INDIRECT_X, 2)),
+Map.entry(0x91, new Instruction(Action.STA, Mode.INDIRECT_Y, 2))
+```
+
+まず間接Xの例を確認します。`LDA #$01` と `TAX` でXを `01` にし、`FE+01` で `00FF` を得ます。`00FF` と `0000` の `00 03` を合成した `0300` から `55` を読みます。次を `main` の `OK` の直前に追加します。
 
 ```java
 FirstCpu indexed = new FirstCpu();
@@ -635,11 +652,64 @@ indexed.writeByte(0x0300, 0x55);
 indexed.loadAndRun(bytes(0xA9, 0x01, 0xAA, 0xA1, 0xFE, 0x00));
 check(indexed.getA() == 0x55 && indexed.getPc() == 0x8006,
         "Indexed indirect pointer wraps in zero page");
-
-indexed.loadAndRun(bytes(0xB1, 0xFF, 0x00));
-check(indexed.getA() == 0x55 && indexed.getPc() == 0x8003,
-        "Indirect indexed pointer wraps in zero page");
 ```
+
+非ゼロのYでも番地計算を確かめるため、`FirstCpu` の `setX()` の近くに、確認コードからYを指定するための `setY()` を追加します。`requireByteValue()` で8ビットの範囲を守ります。
+
+```java
+public void setY(int value) {
+    requireByteValue(value);
+    y = value;
+}
+```
+
+次の3つの確認用メソッドを `CheckAddressing` の `main` の外に追加します。`loadAndRun()` は実行前にYを0へ戻すので、ここでは `load()` → `reset()` → XとYに `01` を設定 → `run()` の順に分けます。毎回新しいCPUを使い、間接参照の確認用に `00FF` と `0000` に下位 `FF`・上位 `03` を置いて、基準番地 `03FF` を作ります。LDAでは読み出し先に `C0` を置くので、実行後は `A=C0`、`P=80`（Nが1、Zが0）を期待します。STAではリセット後の `P=00` を保ったまま、Aに直接入れた `C0` が指定先へ書かれることを確認します。
+
+```java
+private static FirstCpu prepareIndexed(int... program) {
+    FirstCpu cpu = new FirstCpu();
+    cpu.load(bytes(program));
+    cpu.reset();
+    cpu.setX(1);
+    cpu.setY(1);
+    cpu.writeByte(0x00FF, 0xFF);
+    cpu.writeByte(0x0000, 0x03);
+    return cpu;
+}
+
+private static void checkLoad(String label, int address, int expectedPc, int... program) {
+    FirstCpu cpu = prepareIndexed(program);
+    cpu.writeByte(address, 0xC0);
+    cpu.run();
+    check(cpu.getA() == 0xC0 && cpu.getStatus() == 0x80
+            && cpu.getPc() == expectedPc, label);
+}
+
+private static void checkStore(String label, int address, int expectedPc, int... program) {
+    FirstCpu cpu = prepareIndexed(program);
+    cpu.setA(0xC0);
+    cpu.run();
+    check(cpu.readByte(address) == 0xC0 && cpu.getA() == 0xC0
+            && cpu.getStatus() == 0 && cpu.getPc() == expectedPc, label);
+}
+```
+
+次を `main` の `OK` の直前に追加します。`FF+01` のゼロページ指定は `0000` に戻り、絶対指定の `03FF+01` は `0400` に進みます。`FFFF+01` は16ビットで `0000` に戻ります。間接Xは `FE+01` が指す2バイトから `03FF` を得ます。間接Yはその2バイトから先に `03FF` を得て、`01` を足すので `0400` です。最後の `BRK` を読むため、2バイト命令なら最終PCは `8003`、3バイト命令なら `8004` です。
+
+```java
+checkLoad("LDA zero page X wraps", 0x0000, 0x8003, 0xB5, 0xFF, 0x00);
+checkLoad("LDA absolute X crosses page", 0x0400, 0x8004, 0xBD, 0xFF, 0x03, 0x00);
+checkLoad("LDA absolute Y wraps at FFFF", 0x0000, 0x8004, 0xB9, 0xFF, 0xFF, 0x00);
+checkLoad("LDA indirect Y adds Y", 0x0400, 0x8003, 0xB1, 0xFF, 0x00);
+
+checkStore("STA absolute", 0x0300, 0x8004, 0x8D, 0x00, 0x03, 0x00);
+checkStore("STA absolute X crosses page", 0x0400, 0x8004, 0x9D, 0xFF, 0x03, 0x00);
+checkStore("STA absolute Y wraps at FFFF", 0x0000, 0x8004, 0x99, 0xFF, 0xFF, 0x00);
+checkStore("STA indirect X wraps pointer read", 0x03FF, 0x8003, 0x81, 0xFE, 0x00);
+checkStore("STA indirect Y adds Y", 0x0400, 0x8003, 0x91, 0xFF, 0x00);
+```
+
+再実行して `OK` を確認します。値や書き込み先がずれる場合は添字の加算順序とマスク、PCがずれる場合や、オペランドを未知の命令として読んだ場合は、表の命令長を先に調べます。例えば `BD FF 03` の長さを誤って2にすると、オペランドの `03` を次のオペコードとして読んでしまいます。LDAでNが立たない場合はフラグ更新を、STAでPが変わる場合は書き込み時にフラグを更新していないかを調べます。
 
 境界の理由を確かめるには、`operandAddress()` の `INDIRECT_X` の行だけで `readZeroPageAddress` を `readAddress` に変えて再実行します。最初に失敗するのは `Indexed indirect pointer wraps in zero page` です。上位バイトを `0000` から読むべきところで `0100` の `00` を読み、`0300` の代わりに `0000` に到達して、Aが `55` から `03` に変わるためです。行を元に戻し、同じコマンドで `OK` に戻ることを確認します。
 

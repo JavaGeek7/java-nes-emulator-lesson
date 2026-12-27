@@ -24,6 +24,11 @@ public class FirstCpu {
         x = value;
     }
 
+    public void setY(int value) {
+        requireByteValue(value);
+        y = value;
+    }
+
     public int getPc() {
         return pc;
     }
